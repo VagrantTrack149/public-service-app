@@ -102,7 +102,7 @@ app.get('/api/rutas', async (req, res) => {
 app.post('/api/rutas', auth.ensureLoggedIn, async (req, res) => {
   try {
     const {
-      nombre, descripcion, publica = true,
+      nombre, descripcion, is_public = true,
       estado_id, municipio_id, puntos
     } = req.body || {};
 
@@ -112,10 +112,11 @@ app.post('/api/rutas', auth.ensureLoggedIn, async (req, res) => {
 
     const usuarioId = req.user.id;
     const puntosJson = JSON.stringify(puntos);
-
+    const razon = (req.body?.razon || '').trim();
+    
     const result = await db.Insertar_Ruta(
-      usuarioId, nombre, descripcion || '',
-      publica, estado_id, municipio_id, puntosJson
+      usuarioId, nombre, descripcion, razon,
+      is_public, estado_id, municipio_id, puntosJson
     );
 
     res.json({ ok: true, ruta_id: result?.[0]?.ruta_id || result?.ruta_id });
@@ -124,6 +125,87 @@ app.post('/api/rutas', auth.ensureLoggedIn, async (req, res) => {
     res.status(500).json({ error: e.message || 'Error al guardar ruta' });
   }
 });
+
+//  API: Admin 
+app.get('/api/admin/rutas-pendientes', auth.ensureAdmin, async (req, res) => {
+  try {
+    const rutas = await db.obtenerRutasPendientes();
+    res.json(rutas);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Error al obtener pendientes' });
+  }
+});
+
+app.post('/api/admin/rutas/:id/aprobar', auth.ensureAdmin, async (req, res) => {
+  try {
+    await db.aprobarRuta(req.params.id, req.user.id);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/admin/rutas/:id/rechazar', auth.ensureAdmin, async (req, res) => {
+  try {
+    const motivo = (req.body?.motivo || '').trim();
+    if (!motivo) return res.status(400).json({ error: 'Debes indicar un motivo' });
+    await db.rechazarRuta(req.params.id, req.user.id, motivo);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+//  API: Perfil 
+app.get('/api/me/stats', auth.ensureLoggedIn, async (req, res) => {
+  try {
+    const stats = await db.estadisticasUsuario(req.user.id);
+    res.json(stats);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Error al obtener estadísticas' });
+  }
+});
+
+app.put('/api/me', auth.ensureLoggedIn, async (req, res) => {
+  try {
+    const nombre = (req.body?.nombre || '').trim();
+    if (!nombre) return res.status(400).json({ error: 'El nombre no puede estar vacío' });
+    const user = await db.actualizarPerfil(req.user.id, nombre);
+    // Refrescar la sesión
+    req.login(user, () => res.json({ ok: true, user }));
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Error al actualizar perfil' });
+  }
+});
+
+app.delete('/api/me', auth.ensureLoggedIn, async (req, res) => {
+  try {
+    const confirm = (req.body?.confirm || '').trim();
+    if (confirm !== 'ELIMINAR') {
+      return res.status(400).json({ error: 'Confirmación inválida' });
+    }
+    await db.eliminarCuenta(req.user.id); 
+    req.logout(() => req.session?.destroy(() => res.json({ ok: true })));
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Error al eliminar cuenta' });
+  }
+});
+ 
+app.get('/admin', auth.ensureLoggedIn, (req, res) => {
+  if (!req.user?.privilegios) return res.redirect('/');
+  res.sendFile(path.join(__dirname, 'src/pages/admin.html'));
+});
+
+app.get('/perfil', auth.ensureLoggedIn, (req, res) =>
+  res.sendFile(path.join(__dirname, 'src/pages/perfil.html')));
+
+
 
 //  404 
 app.use((req, res) => {

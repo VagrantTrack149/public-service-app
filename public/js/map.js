@@ -26,7 +26,7 @@ function MapCreate() {
   // Ajustar a la altura del header si existe
   const mapEl = document.getElementById('map');
   if (mapEl && mapEl.classList.contains('pt-16')) {
-    setTimeout(() => map.invalidateSize(), 100);
+    setTimeout(() => map.invalidateSize(), 100); 
   }
 
   if (ruta_add) {

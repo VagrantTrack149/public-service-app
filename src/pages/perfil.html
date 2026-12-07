@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi perfil - MiTransporte</title>
+  <script>
+    (function () {
+      const t = localStorage.getItem('theme');
+      if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../styles/output.css">
+</head>
+<body class="min-h-screen">
+
+  <div id="header-container"></div>
+  <script>
+    fetch('/header.html').then(r => r.text()).then(d => {
+      document.getElementById('header-container').innerHTML = d;
+      window.dispatchEvent(new Event('header:loaded'));
+    });
+  </script>
+  <script src="/js/header.js" defer></script>
+
+  <main class="pt-24 pb-16 px-4 max-w-3xl mx-auto">
+    <h1 class="text-3xl font-extrabold mb-1">Mi perfil</h1>
+    <p class="text-muted text-sm mb-6">Administra tu cuenta y revisa tu actividad.</p>
+
+    <!-- Tarjeta de info -->
+    <section class="surface p-6 mb-5">
+      <div class="flex items-center gap-4 mb-6">
+        <div id="avatar-wrap"></div>
+        <div class="min-w-0">
+          <div id="perfil-nombre-display" class="text-xl font-bold truncate">…</div>
+          <div id="perfil-email" class="text-sm text-muted truncate">…</div>
+        </div>
+      </div>
+
+      <form id="form-perfil" class="space-y-4">
+        <div>
+          <label class="label" for="nombre">Nombre a mostrar</label>
+          <input type="text" id="nombre" class="input" required>
+        </div>
+        <div id="msg-perfil" class="hidden text-sm px-3 py-2 rounded-md"></div>
+        <button type="submit" class="btn btn-primary">Guardar cambios</button>
+      </form>
+    </section>
+
+    <!-- Estadísticas -->
+    <section class="mb-5">
+      <h2 class="font-bold text-lg mb-3">Tu actividad</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="surface p-4 text-center">
+          <div id="stat-total" class="text-2xl font-extrabold">0</div>
+          <div class="text-xs text-muted mt-1">Rutas totales</div>
+        </div>
+        <div class="surface p-4 text-center">
+          <div id="stat-publicas" class="text-2xl font-extrabold" style="color: rgb(var(--c-primary));">0</div>
+          <div class="text-xs text-muted mt-1">Públicas</div>
+        </div>
+        <div class="surface p-4 text-center">
+          <div id="stat-pendientes" class="text-2xl font-extrabold" style="color: rgb(var(--c-danger));">0</div>
+          <div class="text-xs text-muted mt-1">Pendientes</div>
+        </div>
+        <div class="surface p-4 text-center">
+          <div id="stat-privadas" class="text-2xl font-extrabold">0</div>
+          <div class="text-xs text-muted mt-1">Privadas</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Zona de peligro -->
+    <section class="surface p-6" style="border-color: rgb(var(--c-danger) / .5);">
+      <h2 class="font-bold text-lg mb-1" style="color: rgb(var(--c-danger));">Zona de peligro</h2>
+      <p class="text-sm text-muted mb-4">
+        Eliminar tu cuenta borrará permanentemente todas tus rutas. Esta acción no se puede deshacer.
+      </p>
+      <button id="btn-eliminar" class="btn btn-danger">Eliminar mi cuenta</button>
+    </section>
+  </main>
+
+  <!-- Modal confirmación -->
+  <div id="modal" class="fixed inset-0 z-[1000] hidden items-center justify-center p-4"
+       style="background: rgba(0,0,0,.6);">
+    <div class="surface p-6 max-w-md w-full">
+      <h3 class="font-bold text-lg mb-2">¿Eliminar tu cuenta?</h3>
+      <p class="text-sm text-muted mb-4">
+        Escribe <b style="color: rgb(var(--c-danger));">ELIMINAR</b> para confirmar.
+      </p>
+      <input id="confirm-input" class="input mb-4" placeholder="ELIMINAR">
+      <div id="modal-error" class="hidden text-sm px-3 py-2 rounded-md mb-3"></div>
+      <div class="flex gap-2 justify-end">
+        <button id="btn-cancelar" class="btn btn-outline">Cancelar</button>
+        <button id="btn-confirmar" class="btn btn-danger">Eliminar definitivamente</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AVATAR_FALLBACK = (n) => `
+      <div class="w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold"
+           style="background-color: rgb(var(--c-primary)); color: #fff;">
+        ${(n || 'U')[0].toUpperCase()}
+      </div>`;
+
+    async function cargarPerfil() {
+      const res = await fetch('/api/me', { credentials: 'same-origin' });
+      if (!res.ok) { window.location.href = '/login'; return; }
+      const u = await res.json();
+
+      document.getElementById('avatar-wrap').innerHTML = u.avatar_url
+        ? `<img src="${u.avatar_url}" class="w-16 h-16 rounded-full object-cover" alt="">`
+        : AVATAR_FALLBACK(u.nombre);
+
+      document.getElementById('perfil-nombre-display').textContent = u.nombre || 'Sin nombre';
+      document.getElementById('perfil-email').textContent = u.email || '';
+      document.getElementById('nombre').value = u.nombre || '';
+    }
+
+    async function cargarStats() {
+      try {
+        const res = await fetch('/api/me/stats', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const s = await res.json();
+        document.getElementById('stat-total').textContent      = s.total_rutas || 0;
+        document.getElementById('stat-publicas').textContent   = s.rutas_publicas || 0;
+        document.getElementById('stat-pendientes').textContent = s.rutas_pendientes || 0;
+        document.getElementById('stat-privadas').textContent   = s.rutas_privadas || 0;
+      } catch {}
+    }
+
+    // Guardar nombre
+    document.getElementById('form-perfil').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('msg-perfil');
+      const nombre = document.getElementById('nombre').value.trim();
+      msg.classList.add('hidden');
+      try {
+        const res = await fetch('/api/me', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ nombre })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error');
+        msg.textContent = '✔ Perfil actualizado';
+        msg.style.background = 'rgb(var(--c-primary-soft))';
+        msg.style.color = 'rgb(var(--c-primary))';
+        msg.classList.remove('hidden');
+        cargarPerfil();
+      } catch (err) {
+        msg.textContent = err.message;
+        msg.style.background = 'rgb(var(--c-danger) / .12)';
+        msg.style.color = 'rgb(var(--c-danger))';
+        msg.classList.remove('hidden');
+      }
+    });
+
+    // Modal eliminar
+    const modal = document.getElementById('modal');
+    document.getElementById('btn-eliminar').addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('confirm-input').focus();
+    });
+    document.getElementById('btn-cancelar').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+    document.getElementById('btn-confirmar').addEventListener('click', async () => {
+      const confirm = document.getElementById('confirm-input').value;
+      const errBox = document.getElementById('modal-error');
+      errBox.classList.add('hidden');
+      try {
+        const res = await fetch('/api/me', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ confirm })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error');
+        alert('Cuenta eliminada. Hasta pronto 👋');
+        window.location.href = '/';
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.background = 'rgb(var(--c-danger) / .12)';
+        errBox.style.color = 'rgb(var(--c-danger))';
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    cargarPerfil();
+    cargarStats();
+  </script>
+</body>
+</html>

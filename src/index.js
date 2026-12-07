@@ -93,6 +93,14 @@ router.get('/logout', (req, res, next) => {
   });
 });
 
+//ensureADMON
+function ensureAdmin(req, res, next) {
+  if (req.isAuthenticated && req.isAuthenticated() && req.user?.privilegios) {
+    return next();
+  }
+  res.status(403).json({ error: 'Requiere permisos de administrador' });
+}
+
 //  API usuario actual 
 router.get('/api/me', (req, res) => {
   if (req.isAuthenticated && req.isAuthenticated()) {
@@ -114,4 +122,5 @@ function initialize(app) {
   app.use(router);
 }
 
-module.exports = { initialize, ensureLoggedIn, router };
+
+module.exports = { initialize, ensureLoggedIn, ensureAdmin, router };

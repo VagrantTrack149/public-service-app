@@ -338,16 +338,19 @@ async function Guardar_ruta() {
   const municipioId = document.getElementById('municipios').value;
   const nombre      = document.getElementById('nombre_parada').value.trim();
   const descripcion = document.getElementById('descripcion_parada').value.trim();
+  const razon       = (document.getElementById('razon_parada')?.value || '').trim();
+  const is_public   = document.getElementById('is_publica')?.checked || false;
 
   if (!estadoId || !municipioId || !nombre) return alert('Completa todos los campos');
+  if (razon.length < 10) return alert('Escribe una razón de al menos 10 caracteres');
   if (Object.keys(diccionario_paradas).length === 0) return alert('Agrega al menos una parada');
 
   const puntos = Object.values(diccionario_paradas).map(c => ({ lat: c[0], lng: c[1] }));
 
   const data = {
     usuario_id: currentUser.id,
-    nombre, descripcion,
-    publica: true,
+    nombre, descripcion, razon,
+    is_public,
     estado_id: parseInt(estadoId),
     municipio_id: parseInt(municipioId),
     puntos
@@ -365,9 +368,8 @@ async function Guardar_ruta() {
       throw new Error(err.error || 'Error al guardar');
     }
     const result = await response.json();
-    alert('Ruta guardada con ID: ' + result.ruta_id);
+    alert(result.mensaje || 'Ruta enviada. Pendiente de aprobación.');
 
-    // Reset
     diccionario_paradas = {};
     document.getElementById('lista_paradas').innerHTML = '';
     if (controlRutas) controlRutas.setWaypoints([]);

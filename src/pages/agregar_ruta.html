@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agregar ruta — RutaMX</title>
+  <title>Agregar ruta - MiTransporte</title>
   <script>
     (function () {
       const t = localStorage.getItem('theme');
@@ -44,9 +44,14 @@
       <input type="text" id="nombre_parada" placeholder="Ruta X" class="input mb-3">
 
       <label class="label" for="descripcion_parada">Descripción</label>
-      <textarea id="descripcion_parada" rows="3" placeholder="Describe la ruta…"
-                class="textarea mb-3"></textarea>
-
+      <textarea id="descripcion_parada" rows="3" placeholder="Describe la ruta…" class="textarea mb-3"></textarea>
+      <label class="label" for="razon_parada">
+      Razón para publicar <span class="text-muted">(mín. 10 caracteres)</span>
+      </label>
+      <label class="label" for="is publica">¿Hacer pública?</label>
+      <input type="checkbox" id="is_publica" class="mb-3 text-center" checked>
+      <textarea id="razon_parada" rows="3" placeholder="Explica por qué esta ruta debería ser pública…"
+              class="textarea mb-3"></textarea>
       <input type="text" hidden id="paradas" name="paradas">
       <div hidden>
         <input type="text" id="lat"><input type="text" id="lng">
